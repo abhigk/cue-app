@@ -743,6 +743,15 @@ export default function CueApp() {
             >
               <ChevronLeft size={18} /> Library
             </button>
+          </div>
+        )}
+
+        {/* Footer — flat icon/text, no background chips */}
+        {controlsVisible && (
+          <div
+            className="absolute  left-[95%] right-0 bottom-40 flex items-center justify-between px-5 pt-5 z-30"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="flex items-center gap-4">
               {fullscreenSupported && (
                 <button
@@ -760,13 +769,6 @@ export default function CueApp() {
                   )}
                 </button>
               )}
-              <button
-                onClick={() => setShowSyncPanel(true)}
-                className="flex items-center gap-1 text-[#F5F2EA] text-sm hover:text-[#E8A33D] transition-colors"
-                style={{ textShadow: "0 1px 6px rgba(0,0,0,0.8)" }}
-              >
-                <RotateCcw size={16} /> Resync
-              </button>
             </div>
           </div>
         )}
