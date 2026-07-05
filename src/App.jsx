@@ -66,6 +66,14 @@ function formatMs(ms) {
     .padStart(2, "0")}`;
 }
 
+// Small "fine-tune" offset only — readable as seconds, since large jumps now
+// go through the seek bar instead of the nudge buttons.
+function formatOffset(ms) {
+  if (ms === 0) return "on cue";
+  const sign = ms > 0 ? "+" : "-";
+  return `${sign}${(Math.abs(ms) / 1000).toFixed(1)}s`;
+}
+
 // --- Decorative academy-leader countdown ring (signature element) ---------
 
 function LeaderRing({ size = 220 }) {
@@ -199,6 +207,7 @@ export default function CueApp() {
   const hideTimer = useRef(null);
   const wakeLockRef = useRef(null);
   const fileInputRef = useRef(null);
+  const pauseStartedAtRef = useRef(null);
 
   // --- mic auto-correction state ---
   const [autoCorrectOn, setAutoCorrectOn] = useState(false);
@@ -404,6 +413,7 @@ export default function CueApp() {
     setControlsVisible(true);
     setIsPaused(false);
     setPausedTime(0);
+    pauseStartedAtRef.current = null;
   }
 
   function nudge(deltaMs) {
@@ -412,10 +422,30 @@ export default function CueApp() {
 
   function seek(timeMs) {
     if (!syncPoint) return;
-    const newOffset = timeMs - syncPoint.srtTimeMs;
-    setManualOffsetMs(newOffset);
-    setIsPaused(false);
-    setPausedTime(0);
+    // reset the anchor to "now" so the clock continues cleanly from here,
+    // regardless of whether we were paused or how much drift had built up
+    setSyncPoint({ srtTimeMs: timeMs, deviceTimestamp: Date.now() });
+    setManualOffsetMs(0);
+    setNowTick(Date.now());
+    if (isPaused) setPausedTime(timeMs);
+  }
+
+  function togglePause() {
+    if (isPaused) {
+      // resume: fold the paused duration into the offset so the clock
+      // continues from exactly where it left off, instead of jumping
+      // forward by however long we were paused
+      const pausedDuration =
+        Date.now() - (pauseStartedAtRef.current ?? Date.now());
+      setManualOffsetMs((m) => m + pausedDuration);
+      setIsPaused(false);
+      setPausedTime(0);
+      pauseStartedAtRef.current = null;
+    } else {
+      setPausedTime(currentMovieMs);
+      pauseStartedAtRef.current = Date.now();
+      setIsPaused(true);
+    }
   }
 
   const totalDurationMs =
@@ -536,21 +566,61 @@ export default function CueApp() {
   // ---------------- DISPLAY SCREEN ----------------
   return (
     <div
-      className="min-h-screen w-full bg-black flex flex-col font-sans overflow-hidden"
+      className="min-h-screen w-full bg-black flex flex-col font-sans overflow-hidden select-none"
       onClick={() => controlsVisible || setControlsVisible(true)}
     >
+      {/* consistent custom slider thumb styling, shared by every range input on this screen */}
+      <style>{`
+        .cue-slider {
+          -webkit-appearance: none;
+          appearance: none;
+          height: 4px;
+          border-radius: 999px;
+          outline: none;
+        }
+        .cue-slider::-webkit-slider-thumb {
+          -webkit-appearance: none;
+          width: 16px;
+          height: 16px;
+          border-radius: 999px;
+          background: #F5F2EA;
+          border: 2px solid #E8A33D;
+          cursor: pointer;
+          margin-top: 0px;
+        }
+        .cue-slider::-moz-range-thumb {
+          width: 16px;
+          height: 16px;
+          border-radius: 999px;
+          background: #F5F2EA;
+          border: 2px solid #E8A33D;
+          cursor: pointer;
+        }
+        .cue-slider::-moz-range-track {
+          height: 4px;
+          border-radius: 999px;
+          background: transparent;
+        }
+        @keyframes cueFadeIn {
+          from { opacity: 0; transform: translateY(4px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        .cue-subtitle-fade {
+          animation: cueFadeIn 0.18s ease-out;
+        }
+      `}</style>
+
       {/* Dim overlay */}
       <div
         className="fixed inset-0 bg-black pointer-events-none transition-opacity duration-200 z-10"
         style={{ opacity: dim }}
       />
 
-      {/* Main content area */}
       <div className="flex-1 flex flex-col justify-between relative z-20">
-        {/* Header - appears when controls visible */}
+        {/* Header */}
         {controlsVisible && (
           <div
-            className="flex items-center justify-between px-4 pt-4 pb-0"
+            className="flex items-center justify-between px-4 pt-4"
             onClick={(e) => e.stopPropagation()}
           >
             <button
@@ -559,9 +629,6 @@ export default function CueApp() {
             >
               <ChevronLeft size={16} /> Library
             </button>
-            <span className="font-mono text-xs text-[#8a8a86] bg-black/60 rounded-full px-3 py-1.5">
-              {formatMs(currentMovieMs)}
-            </span>
             <button
               onClick={() => setShowSyncPanel(true)}
               className="flex items-center gap-1 text-[#E8A33D] text-sm bg-black/60 rounded-full px-3 py-1.5 hover:bg-black/80 transition-colors"
@@ -571,10 +638,11 @@ export default function CueApp() {
           </div>
         )}
 
-        {/* Subtitle display area */}
+        {/* Subtitle */}
         <div className="flex justify-center px-6 py-8">
           <p
-            className="text-center text-white font-semibold leading-snug"
+            key={activeEntry ? activeEntry.start : "none"}
+            className="text-center text-white font-semibold leading-snug cue-subtitle-fade"
             style={{
               fontSize: `${fontSize}px`,
               textShadow: "0 2px 10px rgba(0,0,0,0.9), 0 0 2px rgba(0,0,0,0.9)",
@@ -585,7 +653,6 @@ export default function CueApp() {
           </p>
         </div>
 
-        {/* Correction toast */}
         {correctionToast && (
           <div className="flex justify-center px-4 pb-2 pointer-events-none">
             <div className="bg-[#1a1a1a] border border-[#E8A33D]/40 text-[#E8A33D] text-xs rounded-full px-4 py-1.5">
@@ -594,34 +661,68 @@ export default function CueApp() {
           </div>
         )}
 
-        {/* Controls panel - appears when controls visible */}
+        {/* Controls sheet */}
         {controlsVisible && (
           <div
-            className="flex flex-col gap-3 px-4 pb-6 bg-gradient-to-t from-black/90 via-black/80 to-transparent pt-6"
+            className="flex flex-col gap-4 px-4 pb-6 pt-6 bg-gradient-to-t from-black/95 via-black/85 to-transparent"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Timeline seek bar */}
-            {syncPoint && totalDurationMs > 0 && (
-              <div className="flex flex-col gap-2 pb-2 border-b border-[#2a2a2a]">
-                <input
-                  type="range"
-                  min={0}
-                  max={totalDurationMs}
-                  value={currentMovieMs}
-                  onChange={(e) => seek(Number(e.target.value))}
-                  className="w-full h-2 bg-[#2a2a2a] rounded-lg appearance-none cursor-pointer accent-[#E8A33D]"
-                  style={{
-                    background: `linear-gradient(to right, #E8A33D 0%, #E8A33D ${progressPercent}%, #2a2a2a ${progressPercent}%, #2a2a2a 100%)`,
-                  }}
-                />
-                <div className="flex justify-between text-[10px] text-[#5a5a56]">
-                  <span>{formatMs(currentMovieMs)}</span>
-                  <span>{formatMs(totalDurationMs)}</span>
+            {/* Timeline + transport, one unified card */}
+            <div className="bg-[#0d0d0d] border border-[#242424] rounded-xl px-4 py-3.5 flex flex-col gap-3">
+              {syncPoint && totalDurationMs > 0 && (
+                <div className="flex flex-col gap-1.5">
+                  <input
+                    type="range"
+                    min={0}
+                    max={totalDurationMs}
+                    value={currentMovieMs}
+                    onChange={(e) => seek(Number(e.target.value))}
+                    className="cue-slider w-full cursor-pointer"
+                    style={{
+                      background: `linear-gradient(to right, #E8A33D 0%, #E8A33D ${progressPercent}%, #2a2a2a ${progressPercent}%, #2a2a2a 100%)`,
+                    }}
+                  />
+                  <div className="flex justify-between text-[10px] font-mono text-[#5a5a56]">
+                    <span>{formatMs(currentMovieMs)}</span>
+                    <span>{formatMs(totalDurationMs)}</span>
+                  </div>
                 </div>
+              )}
+
+              <div className="flex items-center justify-center gap-3 pt-1">
+                <button
+                  onClick={() => nudge(-500)}
+                  className="text-[#8a8a86] text-xs px-2 py-1.5 hover:text-[#F5F2EA] transition-colors"
+                >
+                  -0.5s
+                </button>
+                <button
+                  onClick={togglePause}
+                  className="flex items-center justify-center bg-[#E8A33D] hover:bg-[#d69329] text-black rounded-full w-11 h-11 transition-colors"
+                >
+                  {isPaused ? (
+                    <Play size={18} className="ml-0.5" />
+                  ) : (
+                    <Pause size={18} />
+                  )}
+                </button>
+                <button
+                  onClick={() => nudge(500)}
+                  className="text-[#8a8a86] text-xs px-2 py-1.5 hover:text-[#F5F2EA] transition-colors"
+                >
+                  +0.5s
+                </button>
               </div>
-            )}
-            {/* mic auto-correct row */}
-            <div className="bg-[#101010] border border-[#242424] rounded-lg px-3 py-2.5 flex flex-col gap-2">
+
+              {manualOffsetMs !== 0 && (
+                <p className="text-center text-[10px] font-mono text-[#5a5a56] -mt-1">
+                  fine-tune: {formatOffset(manualOffsetMs)}
+                </p>
+              )}
+            </div>
+
+            {/* Mic auto-correct */}
+            <div className="bg-[#0d0d0d] border border-[#242424] rounded-xl px-4 py-3 flex flex-col gap-2">
               <div className="flex items-center justify-between">
                 <button
                   onClick={() => setAutoCorrectOn((v) => !v)}
@@ -678,109 +779,59 @@ export default function CueApp() {
               )}
             </div>
 
-            {/* Time adjustment buttons */}
-            <div className="flex items-center justify-center gap-2">
-              <button
-                onClick={() => nudge(-5000)}
-                className="bg-[#141414] border border-[#2a2a2a] text-[#e8e4da] text-xs rounded-full px-3 py-2 hover:bg-[#1a1a1a] transition-colors"
-              >
-                -5s
-              </button>
-              <button
-                onClick={() => nudge(-500)}
-                className="bg-[#141414] border border-[#2a2a2a] text-[#e8e4da] text-xs rounded-full px-3 py-2 hover:bg-[#1a1a1a] transition-colors"
-              >
-                -0.5s
-              </button>
-              {/* Pause button - only show when subtitle is active */}
-              <button
-                onClick={() => {
-                  if (isPaused) {
-                    setIsPaused(false);
-                    setPausedTime(0);
-                  } else {
-                    setIsPaused(true);
-                    setPausedTime(currentMovieMs);
-                  }
-                }}
-                className="w-fit flex items-center justify-center gap-2 bg-[#E8A33D] hover:bg-[#d69329] text-black font-semibold rounded-lg px-4 py-2.5 transition-colors"
-              >
-                {isPaused ? (
-                  <>
-                    <Play size={16} className="ml-1" />
-                  </>
-                ) : (
-                  <>
-                    <Pause size={16} />
-                  </>
-                )}
-              </button>
+            {/* Display settings */}
+            <div className="bg-[#0d0d0d] border border-[#242424] rounded-xl px-4 py-3 flex flex-col gap-3">
+              <div className="flex items-center gap-3">
+                <span className="text-[#8a8a86] text-xs w-6 shrink-0">Aa</span>
+                <button
+                  onClick={() => setFontSize((f) => Math.max(18, f - 2))}
+                  className="text-[#8a8a86] hover:text-[#F5F2EA] transition-colors shrink-0"
+                >
+                  <Minus size={16} />
+                </button>
+                <input
+                  type="range"
+                  min={18}
+                  max={56}
+                  value={fontSize}
+                  onChange={(e) => setFontSize(Number(e.target.value))}
+                  className="cue-slider flex-1 cursor-pointer"
+                  style={{
+                    background: `linear-gradient(to right, #E8A33D 0%, #E8A33D ${((fontSize - 18) / (56 - 18)) * 100}%, #2a2a2a ${((fontSize - 18) / (56 - 18)) * 100}%, #2a2a2a 100%)`,
+                  }}
+                />
+                <button
+                  onClick={() => setFontSize((f) => Math.min(56, f + 2))}
+                  className="text-[#8a8a86] hover:text-[#F5F2EA] transition-colors shrink-0"
+                >
+                  <Plus size={16} />
+                </button>
+              </div>
 
-              <span className="text-[#5a5a56] text-xs w-16 text-center font-mono">
-                {manualOffsetMs === 0
-                  ? "on cue"
-                  : `${manualOffsetMs > 0 ? "+" : ""}${(manualOffsetMs / 1000).toFixed(1)}s`}
-              </span>
-              <button
-                onClick={() => nudge(500)}
-                className="bg-[#141414] border border-[#2a2a2a] text-[#e8e4da] text-xs rounded-full px-3 py-2 hover:bg-[#1a1a1a] transition-colors"
-              >
-                +0.5s
-              </button>
-              <button
-                onClick={() => nudge(5000)}
-                className="bg-[#141414] border border-[#2a2a2a] text-[#e8e4da] text-xs rounded-full px-3 py-2 hover:bg-[#1a1a1a] transition-colors"
-              >
-                +5s
-              </button>
-            </div>
-
-            {/* Font size adjustment */}
-            <div className="flex items-center gap-3">
-              <span className="text-[#8a8a86] text-xs w-6">Aa</span>
-              <button
-                onClick={() => setFontSize((f) => Math.max(18, f - 2))}
-                className="text-[#8a8a86] hover:text-[#F5F2EA] transition-colors"
-              >
-                <Minus size={16} />
-              </button>
-              <input
-                type="range"
-                min={18}
-                max={56}
-                value={fontSize}
-                onChange={(e) => setFontSize(Number(e.target.value))}
-                className="flex-1 accent-[#E8A33D]"
-              />
-              <button
-                onClick={() => setFontSize((f) => Math.min(56, f + 2))}
-                className="text-[#8a8a86] hover:text-[#F5F2EA] transition-colors"
-              >
-                <Plus size={16} />
-              </button>
-            </div>
-
-            {/* Dim adjustment */}
-            <div className="flex items-center gap-3">
-              <Sun size={14} className="text-[#8a8a86]" />
-              <input
-                type="range"
-                min={0}
-                max={0.85}
-                step={0.01}
-                value={dim}
-                onChange={(e) => setDim(Number(e.target.value))}
-                className="flex-1 accent-[#E8A33D]"
-              />
-              <span className="text-[#5a5a56] text-[10px] w-10 text-right">
-                dim
-              </span>
+              <div className="flex items-center gap-3">
+                <Sun size={14} className="text-[#8a8a86] shrink-0" />
+                <input
+                  type="range"
+                  min={0}
+                  max={0.85}
+                  step={0.01}
+                  value={dim}
+                  onChange={(e) => setDim(Number(e.target.value))}
+                  className="cue-slider flex-1 cursor-pointer"
+                  style={{
+                    background: `linear-gradient(to right, #E8A33D 0%, #E8A33D ${(dim / 0.85) * 100}%, #2a2a2a ${(dim / 0.85) * 100}%, #2a2a2a 100%)`,
+                  }}
+                />
+                <span className="text-[#5a5a56] text-[10px] w-8 text-right shrink-0">
+                  dim
+                </span>
+              </div>
             </div>
           </div>
         )}
       </div>
 
-      {/* Sync panel modal - fixed overlay */}
+      {/* Resync panel */}
       {showSyncPanel && (
         <div
           className="fixed inset-0 bg-black/95 flex flex-col px-5 pt-8 pb-6 z-50"
