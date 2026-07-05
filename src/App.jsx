@@ -700,11 +700,27 @@ export default function CueApp() {
         style={{ opacity: dim }}
       />
 
-      <div className="flex-1 flex flex-col justify-between relative z-20">
+      <div className="flex-1 relative z-20">
+        {/* Subtitle — always dead-center on screen, regardless of whether
+            the header/controls are shown or hidden */}
+        <div className="absolute inset-0 flex items-center justify-center px-6 pointer-events-none">
+          <p
+            key={activeEntry ? activeEntry.start : "none"}
+            className="text-center text-white font-semibold leading-snug cue-subtitle-fade"
+            style={{
+              fontSize: `${fontSize}px`,
+              textShadow: "0 2px 10px rgba(0,0,0,0.9), 0 0 2px rgba(0,0,0,0.9)",
+              opacity: 1 - dim * 0.5,
+            }}
+          >
+            {activeEntry ? activeEntry.text : ""}
+          </p>
+        </div>
+
         {/* Header */}
         {controlsVisible && (
           <div
-            className="flex items-center justify-between px-4 pt-4"
+            className="absolute top-0 left-0 right-0 flex items-center justify-between px-4 pt-4 z-30"
             onClick={(e) => e.stopPropagation()}
           >
             <button
@@ -733,23 +749,8 @@ export default function CueApp() {
           </div>
         )}
 
-        {/* Subtitle */}
-        <div className="flex justify-center px-6 py-8">
-          <p
-            key={activeEntry ? activeEntry.start : "none"}
-            className="text-center text-white font-semibold leading-snug cue-subtitle-fade"
-            style={{
-              fontSize: `${fontSize}px`,
-              textShadow: "0 2px 10px rgba(0,0,0,0.9), 0 0 2px rgba(0,0,0,0.9)",
-              opacity: 1 - dim * 0.5,
-            }}
-          >
-            {activeEntry ? activeEntry.text : ""}
-          </p>
-        </div>
-
         {correctionToast && (
-          <div className="flex justify-center px-4 pb-2 pointer-events-none">
+          <div className="absolute top-16 left-0 right-0 flex justify-center px-4 pointer-events-none z-30">
             <div className="bg-[#1a1a1a] border border-[#E8A33D]/40 text-[#E8A33D] text-xs rounded-full px-4 py-1.5">
               {correctionToast}
             </div>
@@ -759,7 +760,7 @@ export default function CueApp() {
         {/* Controls sheet */}
         {controlsVisible && (
           <div
-            className="flex flex-col gap-4 px-4 pb-6 pt-6 bg-gradient-to-t from-black/95 via-black/85 to-transparent"
+            className="absolute bottom-0 left-0 right-0 flex flex-col gap-4 px-4 pb-6 pt-6 bg-gradient-to-t from-black/95 via-black/85 to-transparent z-30"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Timeline + transport, one unified card */}
