@@ -4,15 +4,16 @@ import {
   Search,
   RotateCcw,
   ChevronLeft,
-  Plus,
-  Minus,
   Sun,
+  Moon,
   Mic,
   MicOff,
   Pause,
   Play,
   Maximize,
   Minimize,
+  MoreHorizontal,
+  Settings2,
 } from "lucide-react";
 
 // --- SRT parsing -----------------------------------------------------------
@@ -213,6 +214,8 @@ export default function CueApp() {
   const rootRef = useRef(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [fullscreenSupported, setFullscreenSupported] = useState(true);
+  const [showSettingsPopover, setShowSettingsPopover] = useState(false);
+  const [showQuickMenu, setShowQuickMenu] = useState(false);
 
   // --- mic auto-correction state ---
   const [autoCorrectOn, setAutoCorrectOn] = useState(false);
@@ -667,8 +670,7 @@ export default function CueApp() {
           width: 16px;
           height: 16px;
           border-radius: 999px;
-          background: #F5F2EA;
-          border: 2px solid #E8A33D;
+          background: #E8A33D;
           cursor: pointer;
           margin-top: 0px;
         }
@@ -676,14 +678,25 @@ export default function CueApp() {
           width: 16px;
           height: 16px;
           border-radius: 999px;
-          background: #F5F2EA;
-          border: 2px solid #E8A33D;
+          background: #E8A33D;
+          border: none;
           cursor: pointer;
         }
         .cue-slider::-moz-range-track {
           height: 4px;
           border-radius: 999px;
           background: transparent;
+        }
+        .cue-slider-lg {
+          height: 6px;
+        }
+        .cue-slider-lg::-webkit-slider-thumb {
+          width: 18px;
+          height: 18px;
+        }
+        .cue-slider-lg::-moz-range-thumb {
+          width: 18px;
+          height: 18px;
         }
         @keyframes cueFadeIn {
           from { opacity: 0; transform: translateY(4px); }
@@ -717,33 +730,42 @@ export default function CueApp() {
           </p>
         </div>
 
-        {/* Header */}
+        {/* Header — flat icon/text, no background chips */}
         {controlsVisible && (
           <div
-            className="absolute top-0 left-0 right-0 flex items-center justify-between px-4 pt-4 z-30"
+            className="absolute top-0 left-0 right-0 flex items-center justify-between px-5 pt-5 z-30"
             onClick={(e) => e.stopPropagation()}
           >
             <button
               onClick={() => setScreen("setup")}
-              className="flex items-center gap-1 text-[#8a8a86] text-sm bg-black/60 rounded-full px-3 py-1.5 hover:bg-black/80 transition-colors"
+              className="flex items-center gap-1 text-[#F5F2EA] text-sm hover:text-[#E8A33D] transition-colors"
+              style={{ textShadow: "0 1px 6px rgba(0,0,0,0.8)" }}
             >
-              <ChevronLeft size={16} /> Library
+              <ChevronLeft size={18} /> Library
             </button>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={toggleFullscreen}
-                className="flex items-center justify-center text-[#8a8a86] bg-black/60 rounded-full w-8 h-8 hover:bg-black/80 hover:text-[#F5F2EA] transition-colors"
-                aria-label={
-                  isFullscreen ? "Exit fullscreen" : "Enter fullscreen"
-                }
-              >
-                {isFullscreen ? <Minimize size={15} /> : <Maximize size={15} />}
-              </button>
+            <div className="flex items-center gap-4">
+              {fullscreenSupported && (
+                <button
+                  onClick={toggleFullscreen}
+                  className="flex items-center justify-center text-[#F5F2EA] hover:text-[#E8A33D] transition-colors"
+                  style={{ filter: "drop-shadow(0 1px 6px rgba(0,0,0,0.8))" }}
+                  aria-label={
+                    isFullscreen ? "Exit fullscreen" : "Enter fullscreen"
+                  }
+                >
+                  {isFullscreen ? (
+                    <Minimize size={17} />
+                  ) : (
+                    <Maximize size={17} />
+                  )}
+                </button>
+              )}
               <button
                 onClick={() => setShowSyncPanel(true)}
-                className="flex items-center gap-1 text-[#E8A33D] text-sm bg-black/60 rounded-full px-3 py-1.5 hover:bg-black/80 transition-colors"
+                className="flex items-center gap-1 text-[#F5F2EA] text-sm hover:text-[#E8A33D] transition-colors"
+                style={{ textShadow: "0 1px 6px rgba(0,0,0,0.8)" }}
               >
-                <RotateCcw size={14} /> Resync
+                <RotateCcw size={16} /> Resync
               </button>
             </div>
           </div>
@@ -757,57 +779,81 @@ export default function CueApp() {
           </div>
         )}
 
-        {/* Controls sheet */}
+        {/* Unified media-player-style control bar */}
         {controlsVisible && (
           <div
-            className="absolute bottom-0 left-0 right-0 flex flex-col gap-4 px-4 pb-6 pt-6 bg-gradient-to-t from-black/95 via-black/85 to-transparent z-30"
+            className="absolute bottom-0 left-0 right-0 flex flex-col items-end gap-3 px-4 pb-6 pt-10 bg-gradient-to-t from-black/95 via-black/80 to-transparent z-30"
             onClick={(e) => e.stopPropagation()}
           >
-            {/* Timeline + transport, one unified card */}
-            <div className="bg-[#0d0d0d] border border-[#242424] rounded-xl px-4 py-3.5 flex flex-col gap-3">
-              {syncPoint && totalDurationMs > 0 && (
-                <div className="flex flex-col gap-1.5">
+            {/* Floating settings popover — font size + dim*/}
+            {showSettingsPopover && (
+              <div className="bg-[#161616] rounded-2xl px-5 py-4 flex flex-col gap-4 shadow-2xl">
+                <div className="flex items-center gap-3">
+                  <span className="text-[#8a8a86] text-xs shrink-0">Aa</span>
+                  <input
+                    type="range"
+                    min={18}
+                    max={56}
+                    value={fontSize}
+                    onChange={(e) => setFontSize(Number(e.target.value))}
+                    className="cue-slider flex-1 cursor-pointer"
+                    style={{
+                      background: `linear-gradient(to right, #E8A33D 0%, #E8A33D ${((fontSize - 18) / (56 - 18)) * 100}%, #2a2a2a ${((fontSize - 18) / (56 - 18)) * 100}%, #2a2a2a 100%)`,
+                    }}
+                  />
+                  <span className="text-[#F5F2EA] text-xl shrink-0">A</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Sun size={15} className="text-[#8a8a86] shrink-0" />
                   <input
                     type="range"
                     min={0}
-                    max={totalDurationMs}
-                    value={currentMovieMs}
-                    onChange={(e) => seek(Number(e.target.value))}
-                    className="cue-slider w-full cursor-pointer"
+                    max={0.85}
+                    step={0.01}
+                    value={dim}
+                    onChange={(e) => setDim(Number(e.target.value))}
+                    className="cue-slider flex-1 cursor-pointer"
                     style={{
-                      background: `linear-gradient(to right, #E8A33D 0%, #E8A33D ${progressPercent}%, #2a2a2a ${progressPercent}%, #2a2a2a 100%)`,
+                      background: `linear-gradient(to right, #E8A33D 0%, #E8A33D ${(dim / 0.85) * 100}%, #2a2a2a ${(dim / 0.85) * 100}%, #2a2a2a 100%)`,
                     }}
                   />
-                  <div className="flex justify-between text-[10px] font-mono text-[#5a5a56]">
-                    <span>{formatMs(currentMovieMs)}</span>
-                    <span>{formatMs(totalDurationMs)}</span>
-                  </div>
+                  <Moon size={15} className="text-[#8a8a86] shrink-0" />
                 </div>
+              </div>
+            )}
+
+            {/* Main bar */}
+            <div className="w-full bg-[#141414] rounded-3xl px-5 pt-4 pb-4 flex flex-col gap-3">
+              {syncPoint && totalDurationMs > 0 && (
+                <input
+                  type="range"
+                  min={0}
+                  max={totalDurationMs}
+                  value={currentMovieMs}
+                  onChange={(e) => seek(Number(e.target.value))}
+                  className="cue-slider cue-slider-lg w-full cursor-pointer"
+                  style={{
+                    background: `linear-gradient(to right, #E8A33D 0%, #E8A33D ${progressPercent}%, #2a2a2a ${progressPercent}%, #2a2a2a 100%)`,
+                  }}
+                />
               )}
 
-              <div className="flex justify-between items-center">
+              <div className="flex items-center justify-between">
                 {/* Mic auto-correct */}
-                <div className="bg-[#0d0d0d] border border-[#242424] rounded-xl px-4 py-3 flex flex-col gap-2 w-fit h-fit">
-                  <div className="flex items-center justify-between gap-3">
+                <div className="flex flex-col gap-1.5 min-w-0">
+                  <div className="flex items-center gap-2">
                     <button
                       onClick={() => setAutoCorrectOn((v) => !v)}
-                      className="flex items-center gap-2 text-sm hover:opacity-80 transition-opacity"
+                      className="flex items-center justify-center"
                     >
                       {autoCorrectOn ? (
                         <Mic size={16} className="text-[#E8A33D]" />
                       ) : (
                         <MicOff size={16} className="text-[#8a8a86]" />
                       )}
-                      <span
-                        className={
-                          autoCorrectOn ? "text-[#F5F2EA]" : "text-[#8a8a86]"
-                        }
-                      >
-                        Auto-correct drift with mic
-                      </span>
                     </button>
                     <div
-                      className={`w-9 h-5 rounded-full flex items-center px-0.5 transition-colors cursor-pointer ${
+                      className={`w-9 h-5 rounded-full flex items-center px-0.5 transition-colors cursor-pointer shrink-0 ${
                         autoCorrectOn ? "bg-[#E8A33D]" : "bg-[#2a2a2a]"
                       }`}
                       onClick={() => setAutoCorrectOn((v) => !v)}
@@ -818,111 +864,73 @@ export default function CueApp() {
                         }`}
                       />
                     </div>
+                    <span className="text-[#8a8a86] text-xs truncate hidden sm:inline">
+                      Auto-correct drift with mic
+                    </span>
                   </div>
-
                   {autoCorrectOn && (
-                    <div className="flex items-center gap-2">
-                      <div className="flex items-end gap-[2px] h-4">
-                        {activityBars.map((b, i) => (
-                          <div
-                            key={i}
-                            className="w-[3px] rounded-sm"
-                            style={{
-                              height: b ? "100%" : "30%",
-                              background: b ? "#E8A33D" : "#333",
-                            }}
-                          />
-                        ))}
-                      </div>
-                      <span className="text-[10px] text-[#5a5a56] ml-auto">
-                        {micStatus === "listening" && "listening"}
-                        {micStatus === "requesting" && "requesting mic access…"}
-                        {micStatus === "denied" && "mic permission denied"}
-                        {micStatus === "error" && "mic unavailable"}
-                      </span>
+                    <div className="flex items-end gap-[2px] h-3">
+                      {activityBars.slice(-12).map((b, i) => (
+                        <div
+                          key={i}
+                          className="w-[3px] rounded-sm"
+                          style={{
+                            height: b ? "100%" : "30%",
+                            background: b ? "#E8A33D" : "#333",
+                          }}
+                        />
+                      ))}
                     </div>
                   )}
                 </div>
 
-                {/*play btn */}
-                <div className="flex items-center justify-center gap-3 pt-1">
+                {/* Transport */}
+                <div className="flex items-center gap-3 shrink-0">
                   <button
                     onClick={() => nudge(-500)}
-                    className="text-[#8a8a86] text-xs px-2 py-1.5 hover:text-[#F5F2EA] transition-colors"
+                    className="bg-[#E8A33D] hover:bg-[#d69329] text-black text-xs font-medium rounded-full px-3.5 py-2 transition-colors"
                   >
                     -0.5s
                   </button>
                   <button
                     onClick={togglePause}
-                    className="flex items-center justify-center bg-[#E8A33D] hover:bg-[#d69329] text-black rounded-full w-11 h-11 transition-colors"
+                    className="flex items-center justify-center bg-[#E8A33D] hover:bg-[#d69329] text-black rounded-full w-12 h-12 transition-colors"
                   >
                     {isPaused ? (
-                      <Play size={18} className="ml-0.5" />
+                      <Play size={19} className="ml-0.5" />
                     ) : (
-                      <Pause size={18} />
+                      <Pause size={19} />
                     )}
                   </button>
                   <button
                     onClick={() => nudge(500)}
-                    className="text-[#8a8a86] text-xs px-2 py-1.5 hover:text-[#F5F2EA] transition-colors"
+                    className="bg-[#E8A33D] hover:bg-[#d69329] text-black text-xs font-medium rounded-full px-3.5 py-2 transition-colors"
                   >
                     +0.5s
                   </button>
                 </div>
 
-                {/* Display settings */}
-                <div className="bg-[#0d0d0d] border border-[#242424] rounded-xl px-4 py-3 flex flex-col gap-3 w-1/4">
-                  <div className="flex items-center gap-3">
-                    <span className="text-[#8a8a86] text-xs w-6 shrink-0">
-                      Aa
-                    </span>
-                    <button
-                      onClick={() => setFontSize((f) => Math.max(18, f - 2))}
-                      className="text-[#8a8a86] hover:text-[#F5F2EA] transition-colors shrink-0"
-                    >
-                      <Minus size={16} />
-                    </button>
-                    <input
-                      type="range"
-                      min={18}
-                      max={56}
-                      value={fontSize}
-                      onChange={(e) => setFontSize(Number(e.target.value))}
-                      className="cue-slider flex-1 cursor-pointer"
-                      style={{
-                        background: `linear-gradient(to right, #E8A33D 0%, #E8A33D ${((fontSize - 18) / (56 - 18)) * 100}%, #2a2a2a ${((fontSize - 18) / (56 - 18)) * 100}%, #2a2a2a 100%)`,
-                      }}
-                    />
-                    <button
-                      onClick={() => setFontSize((f) => Math.min(56, f + 2))}
-                      className="text-[#8a8a86] hover:text-[#F5F2EA] transition-colors shrink-0"
-                    >
-                      <Plus size={16} />
-                    </button>
-                  </div>
-
-                  <div className="flex items-center gap-3">
-                    <Sun size={14} className="text-[#8a8a86] shrink-0" />
-                    <input
-                      type="range"
-                      min={0}
-                      max={0.85}
-                      step={0.01}
-                      value={dim}
-                      onChange={(e) => setDim(Number(e.target.value))}
-                      className="cue-slider flex-1 cursor-pointer"
-                      style={{
-                        background: `linear-gradient(to right, #E8A33D 0%, #E8A33D ${(dim / 0.85) * 100}%, #2a2a2a ${(dim / 0.85) * 100}%, #2a2a2a 100%)`,
-                      }}
-                    />
-                    <span className="text-[#5a5a56] text-[10px] w-8 text-right shrink-0">
-                      dim
-                    </span>
-                  </div>
+                {/* Right icon cluster */}
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    onClick={() => {
+                      setShowSettingsPopover((v) => !v);
+                      setShowQuickMenu(false);
+                    }}
+                    className={`flex items-center justify-center w-8 h-8 rounded-lg transition-colors ${
+                      showSettingsPopover
+                        ? "bg-[#E8A33D] text-black"
+                        : "text-[#8a8a86] hover:text-[#F5F2EA]"
+                    }`}
+                    aria-label="Display settings"
+                  >
+                    <Settings2 size={16} />
+                  </button>
                 </div>
               </div>
+
               {manualOffsetMs !== 0 && (
-                <p className="text-center text-[10px] font-mono text-[#5a5a56] -mt-1">
+                <p className="text-center text-[10px] font-mono text-[#5a5a56]">
                   fine-tune: {formatOffset(manualOffsetMs)}
                 </p>
               )}
