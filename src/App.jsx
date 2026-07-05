@@ -689,143 +689,147 @@ export default function CueApp() {
                 </div>
               )}
 
-              <div className="flex items-center justify-center gap-3 pt-1">
-                <button
-                  onClick={() => nudge(-500)}
-                  className="text-[#8a8a86] text-xs px-2 py-1.5 hover:text-[#F5F2EA] transition-colors"
-                >
-                  -0.5s
-                </button>
-                <button
-                  onClick={togglePause}
-                  className="flex items-center justify-center bg-[#E8A33D] hover:bg-[#d69329] text-black rounded-full w-11 h-11 transition-colors"
-                >
-                  {isPaused ? (
-                    <Play size={18} className="ml-0.5" />
-                  ) : (
-                    <Pause size={18} />
-                  )}
-                </button>
-                <button
-                  onClick={() => nudge(500)}
-                  className="text-[#8a8a86] text-xs px-2 py-1.5 hover:text-[#F5F2EA] transition-colors"
-                >
-                  +0.5s
-                </button>
-              </div>
+              <div className="flex justify-between items-center">
+                {/* Mic auto-correct */}
+                <div className="bg-[#0d0d0d] border border-[#242424] rounded-xl px-4 py-3 flex flex-col gap-2 w-fit h-fit">
+                  <div className="flex items-center justify-between gap-3">
+                    <button
+                      onClick={() => setAutoCorrectOn((v) => !v)}
+                      className="flex items-center gap-2 text-sm hover:opacity-80 transition-opacity"
+                    >
+                      {autoCorrectOn ? (
+                        <Mic size={16} className="text-[#E8A33D]" />
+                      ) : (
+                        <MicOff size={16} className="text-[#8a8a86]" />
+                      )}
+                      <span
+                        className={
+                          autoCorrectOn ? "text-[#F5F2EA]" : "text-[#8a8a86]"
+                        }
+                      >
+                        Auto-correct drift with mic
+                      </span>
+                    </button>
+                    <div
+                      className={`w-9 h-5 rounded-full flex items-center px-0.5 transition-colors cursor-pointer ${
+                        autoCorrectOn ? "bg-[#E8A33D]" : "bg-[#2a2a2a]"
+                      }`}
+                      onClick={() => setAutoCorrectOn((v) => !v)}
+                    >
+                      <div
+                        className={`w-4 h-4 rounded-full bg-black transition-transform ${
+                          autoCorrectOn ? "translate-x-4" : ""
+                        }`}
+                      />
+                    </div>
+                  </div>
 
+                  {autoCorrectOn && (
+                    <div className="flex items-center gap-2">
+                      <div className="flex items-end gap-[2px] h-4">
+                        {activityBars.map((b, i) => (
+                          <div
+                            key={i}
+                            className="w-[3px] rounded-sm"
+                            style={{
+                              height: b ? "100%" : "30%",
+                              background: b ? "#E8A33D" : "#333",
+                            }}
+                          />
+                        ))}
+                      </div>
+                      <span className="text-[10px] text-[#5a5a56] ml-auto">
+                        {micStatus === "listening" && "listening"}
+                        {micStatus === "requesting" && "requesting mic access…"}
+                        {micStatus === "denied" && "mic permission denied"}
+                        {micStatus === "error" && "mic unavailable"}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {/*play btn */}
+                <div className="flex items-center justify-center gap-3 pt-1">
+                  <button
+                    onClick={() => nudge(-500)}
+                    className="text-[#8a8a86] text-xs px-2 py-1.5 hover:text-[#F5F2EA] transition-colors"
+                  >
+                    -0.5s
+                  </button>
+                  <button
+                    onClick={togglePause}
+                    className="flex items-center justify-center bg-[#E8A33D] hover:bg-[#d69329] text-black rounded-full w-11 h-11 transition-colors"
+                  >
+                    {isPaused ? (
+                      <Play size={18} className="ml-0.5" />
+                    ) : (
+                      <Pause size={18} />
+                    )}
+                  </button>
+                  <button
+                    onClick={() => nudge(500)}
+                    className="text-[#8a8a86] text-xs px-2 py-1.5 hover:text-[#F5F2EA] transition-colors"
+                  >
+                    +0.5s
+                  </button>
+                </div>
+
+                {/* Display settings */}
+                <div className="bg-[#0d0d0d] border border-[#242424] rounded-xl px-4 py-3 flex flex-col gap-3 w-1/4">
+                  <div className="flex items-center gap-3">
+                    <span className="text-[#8a8a86] text-xs w-6 shrink-0">
+                      Aa
+                    </span>
+                    <button
+                      onClick={() => setFontSize((f) => Math.max(18, f - 2))}
+                      className="text-[#8a8a86] hover:text-[#F5F2EA] transition-colors shrink-0"
+                    >
+                      <Minus size={16} />
+                    </button>
+                    <input
+                      type="range"
+                      min={18}
+                      max={56}
+                      value={fontSize}
+                      onChange={(e) => setFontSize(Number(e.target.value))}
+                      className="cue-slider flex-1 cursor-pointer"
+                      style={{
+                        background: `linear-gradient(to right, #E8A33D 0%, #E8A33D ${((fontSize - 18) / (56 - 18)) * 100}%, #2a2a2a ${((fontSize - 18) / (56 - 18)) * 100}%, #2a2a2a 100%)`,
+                      }}
+                    />
+                    <button
+                      onClick={() => setFontSize((f) => Math.min(56, f + 2))}
+                      className="text-[#8a8a86] hover:text-[#F5F2EA] transition-colors shrink-0"
+                    >
+                      <Plus size={16} />
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                    <Sun size={14} className="text-[#8a8a86] shrink-0" />
+                    <input
+                      type="range"
+                      min={0}
+                      max={0.85}
+                      step={0.01}
+                      value={dim}
+                      onChange={(e) => setDim(Number(e.target.value))}
+                      className="cue-slider flex-1 cursor-pointer"
+                      style={{
+                        background: `linear-gradient(to right, #E8A33D 0%, #E8A33D ${(dim / 0.85) * 100}%, #2a2a2a ${(dim / 0.85) * 100}%, #2a2a2a 100%)`,
+                      }}
+                    />
+                    <span className="text-[#5a5a56] text-[10px] w-8 text-right shrink-0">
+                      dim
+                    </span>
+                  </div>
+                </div>
+              </div>
               {manualOffsetMs !== 0 && (
                 <p className="text-center text-[10px] font-mono text-[#5a5a56] -mt-1">
                   fine-tune: {formatOffset(manualOffsetMs)}
                 </p>
               )}
-            </div>
-
-            {/* Mic auto-correct */}
-            <div className="bg-[#0d0d0d] border border-[#242424] rounded-xl px-4 py-3 flex flex-col gap-2">
-              <div className="flex items-center justify-between">
-                <button
-                  onClick={() => setAutoCorrectOn((v) => !v)}
-                  className="flex items-center gap-2 text-sm hover:opacity-80 transition-opacity"
-                >
-                  {autoCorrectOn ? (
-                    <Mic size={16} className="text-[#E8A33D]" />
-                  ) : (
-                    <MicOff size={16} className="text-[#8a8a86]" />
-                  )}
-                  <span
-                    className={
-                      autoCorrectOn ? "text-[#F5F2EA]" : "text-[#8a8a86]"
-                    }
-                  >
-                    Auto-correct drift with mic
-                  </span>
-                </button>
-                <div
-                  className={`w-9 h-5 rounded-full flex items-center px-0.5 transition-colors cursor-pointer ${
-                    autoCorrectOn ? "bg-[#E8A33D]" : "bg-[#2a2a2a]"
-                  }`}
-                  onClick={() => setAutoCorrectOn((v) => !v)}
-                >
-                  <div
-                    className={`w-4 h-4 rounded-full bg-black transition-transform ${
-                      autoCorrectOn ? "translate-x-4" : ""
-                    }`}
-                  />
-                </div>
-              </div>
-
-              {autoCorrectOn && (
-                <div className="flex items-center gap-2">
-                  <div className="flex items-end gap-[2px] h-4">
-                    {activityBars.map((b, i) => (
-                      <div
-                        key={i}
-                        className="w-[3px] rounded-sm"
-                        style={{
-                          height: b ? "100%" : "30%",
-                          background: b ? "#E8A33D" : "#333",
-                        }}
-                      />
-                    ))}
-                  </div>
-                  <span className="text-[10px] text-[#5a5a56] ml-auto">
-                    {micStatus === "listening" && "listening"}
-                    {micStatus === "requesting" && "requesting mic access…"}
-                    {micStatus === "denied" && "mic permission denied"}
-                    {micStatus === "error" && "mic unavailable"}
-                  </span>
-                </div>
-              )}
-            </div>
-
-            {/* Display settings */}
-            <div className="bg-[#0d0d0d] border border-[#242424] rounded-xl px-4 py-3 flex flex-col gap-3">
-              <div className="flex items-center gap-3">
-                <span className="text-[#8a8a86] text-xs w-6 shrink-0">Aa</span>
-                <button
-                  onClick={() => setFontSize((f) => Math.max(18, f - 2))}
-                  className="text-[#8a8a86] hover:text-[#F5F2EA] transition-colors shrink-0"
-                >
-                  <Minus size={16} />
-                </button>
-                <input
-                  type="range"
-                  min={18}
-                  max={56}
-                  value={fontSize}
-                  onChange={(e) => setFontSize(Number(e.target.value))}
-                  className="cue-slider flex-1 cursor-pointer"
-                  style={{
-                    background: `linear-gradient(to right, #E8A33D 0%, #E8A33D ${((fontSize - 18) / (56 - 18)) * 100}%, #2a2a2a ${((fontSize - 18) / (56 - 18)) * 100}%, #2a2a2a 100%)`,
-                  }}
-                />
-                <button
-                  onClick={() => setFontSize((f) => Math.min(56, f + 2))}
-                  className="text-[#8a8a86] hover:text-[#F5F2EA] transition-colors shrink-0"
-                >
-                  <Plus size={16} />
-                </button>
-              </div>
-
-              <div className="flex items-center gap-3">
-                <Sun size={14} className="text-[#8a8a86] shrink-0" />
-                <input
-                  type="range"
-                  min={0}
-                  max={0.85}
-                  step={0.01}
-                  value={dim}
-                  onChange={(e) => setDim(Number(e.target.value))}
-                  className="cue-slider flex-1 cursor-pointer"
-                  style={{
-                    background: `linear-gradient(to right, #E8A33D 0%, #E8A33D ${(dim / 0.85) * 100}%, #2a2a2a ${(dim / 0.85) * 100}%, #2a2a2a 100%)`,
-                  }}
-                />
-                <span className="text-[#5a5a56] text-[10px] w-8 text-right shrink-0">
-                  dim
-                </span>
-              </div>
             </div>
           </div>
         )}
