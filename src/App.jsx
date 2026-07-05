@@ -11,6 +11,8 @@ import {
   MicOff,
   Pause,
   Play,
+  Maximize,
+  Minimize,
 } from "lucide-react";
 
 // --- SRT parsing -----------------------------------------------------------
@@ -208,6 +210,9 @@ export default function CueApp() {
   const wakeLockRef = useRef(null);
   const fileInputRef = useRef(null);
   const pauseStartedAtRef = useRef(null);
+  const rootRef = useRef(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [fullscreenSupported, setFullscreenSupported] = useState(true);
 
   // --- mic auto-correction state ---
   const [autoCorrectOn, setAutoCorrectOn] = useState(false);
@@ -266,6 +271,84 @@ export default function CueApp() {
       } catch (e) {}
     };
   }, [screen]);
+
+  // Real Fullscreen API is a bonus, not a requirement — iOS Safari doesn't
+  // support it for regular pages (only <video>), so the button below always
+  // hides the on-screen UI regardless, and additionally requests true
+  // fullscreen wherever the browser allows it.
+  useEffect(() => {
+    const el = document.documentElement;
+    const supported = !!(
+      el.requestFullscreen ||
+      el.webkitRequestFullscreen ||
+      el.msRequestFullscreen
+    );
+    setFullscreenSupported(supported);
+
+    function onChange() {
+      const fsEl =
+        document.fullscreenElement ||
+        document.webkitFullscreenElement ||
+        document.msFullscreenElement;
+      // if fullscreen was exited some other way (ESC key, system back
+      // gesture) bring the controls back so the person isn't stuck staring
+      // at a bare screen with no way to get them back
+      if (!fsEl) {
+        setIsFullscreen(false);
+        setControlsVisible(true);
+      } else {
+        setIsFullscreen(true);
+      }
+    }
+    document.addEventListener("fullscreenchange", onChange);
+    document.addEventListener("webkitfullscreenchange", onChange);
+    document.addEventListener("msfullscreenchange", onChange);
+    return () => {
+      document.removeEventListener("fullscreenchange", onChange);
+      document.removeEventListener("webkitfullscreenchange", onChange);
+      document.removeEventListener("msfullscreenchange", onChange);
+    };
+  }, []);
+
+  function toggleFullscreen() {
+    const el = rootRef.current || document.documentElement;
+    const fsEl =
+      document.fullscreenElement ||
+      document.webkitFullscreenElement ||
+      document.msFullscreenElement;
+
+    if (!isFullscreen) {
+      // hide the UI immediately — this is the part that works everywhere,
+      // including iOS where the API call below is a no-op
+      clearTimeout(hideTimer.current);
+      setControlsVisible(false);
+      setIsFullscreen(true);
+      if (fullscreenSupported && !fsEl) {
+        try {
+          const request =
+            el.requestFullscreen ||
+            el.webkitRequestFullscreen ||
+            el.msRequestFullscreen;
+          request?.call(el);
+        } catch (e) {
+          // sandboxed/embedded contexts can block this — UI is already
+          // hidden regardless, so nothing more to do
+        }
+      }
+    } else {
+      setControlsVisible(true);
+      setIsFullscreen(false);
+      if (fsEl) {
+        try {
+          const exit =
+            document.exitFullscreen ||
+            document.webkitExitFullscreen ||
+            document.msExitFullscreen;
+          exit?.call(document);
+        } catch (e) {}
+      }
+    }
+  }
 
   useEffect(() => {
     if (screen !== "display") return;
@@ -566,6 +649,7 @@ export default function CueApp() {
   // ---------------- DISPLAY SCREEN ----------------
   return (
     <div
+      ref={rootRef}
       className="min-h-screen w-full bg-black flex flex-col font-sans overflow-hidden select-none"
       onClick={() => controlsVisible || setControlsVisible(true)}
     >
@@ -629,12 +713,23 @@ export default function CueApp() {
             >
               <ChevronLeft size={16} /> Library
             </button>
-            <button
-              onClick={() => setShowSyncPanel(true)}
-              className="flex items-center gap-1 text-[#E8A33D] text-sm bg-black/60 rounded-full px-3 py-1.5 hover:bg-black/80 transition-colors"
-            >
-              <RotateCcw size={14} /> Resync
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={toggleFullscreen}
+                className="flex items-center justify-center text-[#8a8a86] bg-black/60 rounded-full w-8 h-8 hover:bg-black/80 hover:text-[#F5F2EA] transition-colors"
+                aria-label={
+                  isFullscreen ? "Exit fullscreen" : "Enter fullscreen"
+                }
+              >
+                {isFullscreen ? <Minimize size={15} /> : <Maximize size={15} />}
+              </button>
+              <button
+                onClick={() => setShowSyncPanel(true)}
+                className="flex items-center gap-1 text-[#E8A33D] text-sm bg-black/60 rounded-full px-3 py-1.5 hover:bg-black/80 transition-colors"
+              >
+                <RotateCcw size={14} /> Resync
+              </button>
+            </div>
           </div>
         )}
 
