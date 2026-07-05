@@ -9,6 +9,8 @@ import {
   Sun,
   Mic,
   MicOff,
+  Pause,
+  Play,
 } from "lucide-react";
 
 // --- SRT parsing -----------------------------------------------------------
@@ -25,7 +27,10 @@ function timeToMs(t) {
 }
 
 function parseSRT(raw) {
-  const blocks = raw.replace(/\r/g, "").split(/\n\s*\n/).filter(Boolean);
+  const blocks = raw
+    .replace(/\r/g, "")
+    .split(/\n\s*\n/)
+    .filter(Boolean);
   const entries = [];
   for (const block of blocks) {
     const lines = block.split("\n").filter((l) => l.trim() !== "");
@@ -33,8 +38,13 @@ function parseSRT(raw) {
     const timeLineIdx = lines.findIndex((l) => l.includes("-->"));
     if (timeLineIdx === -1) continue;
     const timeLine = lines[timeLineIdx];
-    const [startRaw, endRaw] = timeLine.split("-->").map((s) => s.trim().split(" ")[0]);
-    const text = lines.slice(timeLineIdx + 1).join(" ").trim();
+    const [startRaw, endRaw] = timeLine
+      .split("-->")
+      .map((s) => s.trim().split(" ")[0]);
+    const text = lines
+      .slice(timeLineIdx + 1)
+      .join(" ")
+      .trim();
     if (!text) continue;
     try {
       entries.push({ start: timeToMs(startRaw), end: timeToMs(endRaw), text });
@@ -61,18 +71,61 @@ function formatMs(ms) {
 function LeaderRing({ size = 220 }) {
   const ticks = Array.from({ length: 12 });
   return (
-    <svg width={size} height={size} viewBox="0 0 220 220" className="opacity-70">
-      <circle cx="110" cy="110" r="98" fill="none" stroke="#3a2f1c" strokeWidth="1.5" />
-      <circle cx="110" cy="110" r="70" fill="none" stroke="#3a2f1c" strokeWidth="1" />
-      <line x1="110" y1="12" x2="110" y2="208" stroke="#3a2f1c" strokeWidth="1" />
-      <line x1="12" y1="110" x2="208" y2="110" stroke="#3a2f1c" strokeWidth="1" />
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 220 220"
+      className="opacity-70"
+    >
+      <circle
+        cx="110"
+        cy="110"
+        r="98"
+        fill="none"
+        stroke="#3a2f1c"
+        strokeWidth="1.5"
+      />
+      <circle
+        cx="110"
+        cy="110"
+        r="70"
+        fill="none"
+        stroke="#3a2f1c"
+        strokeWidth="1"
+      />
+      <line
+        x1="110"
+        y1="12"
+        x2="110"
+        y2="208"
+        stroke="#3a2f1c"
+        strokeWidth="1"
+      />
+      <line
+        x1="12"
+        y1="110"
+        x2="208"
+        y2="110"
+        stroke="#3a2f1c"
+        strokeWidth="1"
+      />
       {ticks.map((_, i) => {
         const angle = (i / 12) * Math.PI * 2 - Math.PI / 2;
         const x1 = 110 + Math.cos(angle) * 92;
         const y1 = 110 + Math.sin(angle) * 92;
         const x2 = 110 + Math.cos(angle) * 98;
         const y2 = 110 + Math.sin(angle) * 98;
-        return <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke="#E8A33D" strokeWidth="2" />;
+        return (
+          <line
+            key={i}
+            x1={x1}
+            y1={y1}
+            x2={x2}
+            y2={y2}
+            stroke="#E8A33D"
+            strokeWidth="2"
+          />
+        );
       })}
     </svg>
   );
@@ -104,7 +157,12 @@ function correlateShift(entries, samples) {
     const idxRef = { i: 0 };
     let score = 0;
     for (let s = 0; s < samples.length; s++) {
-      const expected = isSpeakingAtTime(entries, idxRef, samples[s].movieTime + shift, 150);
+      const expected = isSpeakingAtTime(
+        entries,
+        idxRef,
+        samples[s].movieTime + shift,
+        150,
+      );
       if (expected === samples[s].speaking) score++;
     }
     if (shift === 0) baseScore = score;
@@ -136,6 +194,8 @@ export default function CueApp() {
   const [fontSize, setFontSize] = useState(34);
   const [dim, setDim] = useState(0);
   const [controlsVisible, setControlsVisible] = useState(true);
+  const [isPaused, setIsPaused] = useState(false);
+  const [pausedTime, setPausedTime] = useState(0);
   const hideTimer = useRef(null);
   const wakeLockRef = useRef(null);
   const fileInputRef = useRef(null);
@@ -227,7 +287,9 @@ export default function CueApp() {
     async function start() {
       setMicStatus("requesting");
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: true,
+        });
         if (cancelled) {
           stream.getTracks().forEach((t) => t.stop());
           return;
@@ -256,7 +318,8 @@ export default function CueApp() {
           const rms = Math.sqrt(sumSq / data.length);
 
           noiseHistoryRef.current.push(rms);
-          if (noiseHistoryRef.current.length > 60) noiseHistoryRef.current.shift();
+          if (noiseHistoryRef.current.length > 60)
+            noiseHistoryRef.current.shift();
           const sorted = [...noiseHistoryRef.current].sort((a, b) => a - b);
           const floor = sorted[Math.floor(sorted.length * 0.25)] ?? rms;
           const speaking = rms > floor * 1.6 + 0.006;
@@ -269,7 +332,9 @@ export default function CueApp() {
 
           sampleBufferRef.current.push({ ts, movieTime, speaking });
           const cutoff = ts - 24000;
-          sampleBufferRef.current = sampleBufferRef.current.filter((s) => s.ts > cutoff);
+          sampleBufferRef.current = sampleBufferRef.current.filter(
+            (s) => s.ts > cutoff,
+          );
 
           setActivityBars((prev) => [...prev.slice(-23), speaking]);
         }, 150);
@@ -277,13 +342,16 @@ export default function CueApp() {
         correlateIntervalRef.current = setInterval(() => {
           const buf = sampleBufferRef.current;
           if (buf.length < 60 || entries.length === 0) return;
-          const { shift, confidence, improvement } = correlateShift(entries, buf);
+          const { shift, confidence, improvement } = correlateShift(
+            entries,
+            buf,
+          );
           if (shift !== 0 && confidence > 0.68 && improvement > 0.08) {
             setManualOffsetMs((m) => m + shift);
             setCorrectionToast(
               `Adjusted ${shift > 0 ? "+" : ""}${(shift / 1000).toFixed(1)}s · ${Math.round(
-                confidence * 100
-              )}% confidence`
+                confidence * 100,
+              )}% confidence`,
             );
             sampleBufferRef.current = [];
             setTimeout(() => setCorrectionToast(null), 4000);
@@ -306,16 +374,24 @@ export default function CueApp() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoCorrectOn, screen]);
 
-  const currentMovieMs = syncPoint
-    ? syncPoint.srtTimeMs + manualOffsetMs + (nowTick - syncPoint.deviceTimestamp)
-    : 0;
+  const currentMovieMs = isPaused
+    ? pausedTime
+    : syncPoint
+      ? syncPoint.srtTimeMs +
+        manualOffsetMs +
+        (nowTick - syncPoint.deviceTimestamp)
+      : 0;
 
   const activeEntry = syncPoint
     ? entries.find((e) => currentMovieMs >= e.start && currentMovieMs <= e.end)
     : null;
 
   const filtered = query.trim()
-    ? entries.filter((e) => e.text.toLowerCase().includes(query.trim().toLowerCase())).slice(0, 40)
+    ? entries
+        .filter((e) =>
+          e.text.toLowerCase().includes(query.trim().toLowerCase()),
+        )
+        .slice(0, 40)
     : entries.slice(0, 12);
 
   function doSync(entry) {
@@ -326,6 +402,8 @@ export default function CueApp() {
     setQuery("");
     setScreen("display");
     setControlsVisible(true);
+    setIsPaused(false);
+    setPausedTime(0);
   }
 
   function nudge(deltaMs) {
@@ -341,9 +419,12 @@ export default function CueApp() {
             <LeaderRing />
           </div>
           <div className="relative pt-16 text-center">
-            <h1 className="text-4xl tracking-[0.2em] font-bold text-[#E8A33D] uppercase">Cue</h1>
+            <h1 className="text-4xl tracking-[0.2em] font-bold text-[#E8A33D] uppercase">
+              Cue
+            </h1>
             <p className="text-[#8a8a86] text-sm mt-2 max-w-xs">
-              Sync subtitles to any movie playing around you — no theater connection required.
+              Sync subtitles to any movie playing around you — no theater
+              connection required.
             </p>
           </div>
         </div>
@@ -362,16 +443,24 @@ export default function CueApp() {
               className="w-full border border-[#3a2f1c] rounded-xl py-8 flex flex-col items-center gap-3 hover:border-[#E8A33D] transition-colors"
             >
               <Upload size={28} className="text-[#E8A33D]" />
-              <span className="text-[#F5F2EA] font-medium">Choose subtitle file</span>
-              <span className="text-[#8a8a86] text-xs">.srt file from your device</span>
+              <span className="text-[#F5F2EA] font-medium">
+                Choose subtitle file
+              </span>
+              <span className="text-[#8a8a86] text-xs">
+                .srt file from your device
+              </span>
             </button>
           </div>
         ) : (
           <div className="w-full max-w-sm mt-4 flex flex-col gap-4">
             <div className="flex items-center justify-between text-sm">
               <div>
-                <p className="text-[#F5F2EA] font-medium truncate max-w-[220px]">{fileName}</p>
-                <p className="text-[#8a8a86] text-xs">{entries.length} lines loaded</p>
+                <p className="text-[#F5F2EA] font-medium truncate max-w-[220px]">
+                  {fileName}
+                </p>
+                <p className="text-[#8a8a86] text-xs">
+                  {entries.length} lines loaded
+                </p>
               </div>
               <button
                 onClick={() => {
@@ -390,7 +479,10 @@ export default function CueApp() {
                 Type a line you just heard in the movie, then tap it to sync.
               </p>
               <div className="relative">
-                <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#8a8a86]" />
+                <Search
+                  size={16}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 text-[#8a8a86]"
+                />
                 <input
                   autoFocus
                   value={query}
@@ -408,12 +500,18 @@ export default function CueApp() {
                   onClick={() => doSync(e)}
                   className="text-left bg-[#101010] hover:bg-[#1a1a1a] border border-[#242424] rounded-lg px-3 py-2.5 transition-colors"
                 >
-                  <span className="font-mono text-[11px] text-[#E8A33D] block mb-1">{formatMs(e.start)}</span>
-                  <span className="text-sm text-[#e8e4da] leading-snug">{e.text}</span>
+                  <span className="font-mono text-[11px] text-[#E8A33D] block mb-1">
+                    {formatMs(e.start)}
+                  </span>
+                  <span className="text-sm text-[#e8e4da] leading-snug">
+                    {e.text}
+                  </span>
                 </button>
               ))}
               {filtered.length === 0 && (
-                <p className="text-[#5a5a56] text-sm text-center py-6">No matching lines found.</p>
+                <p className="text-[#5a5a56] text-sm text-center py-6">
+                  No matching lines found.
+                </p>
               )}
             </div>
           </div>
@@ -428,7 +526,10 @@ export default function CueApp() {
       className="min-h-screen w-full bg-black relative overflow-hidden font-sans"
       onClick={() => setControlsVisible((v) => !v)}
     >
-      <div className="absolute inset-0 bg-black pointer-events-none" style={{ opacity: dim }} />
+      <div
+        className="absolute inset-0 bg-black pointer-events-none"
+        style={{ opacity: dim }}
+      />
 
       <div className="absolute bottom-0 left-0 right-0 flex justify-center px-6 pb-16">
         <p
@@ -450,7 +551,10 @@ export default function CueApp() {
       )}
 
       {controlsVisible && (
-        <div className="absolute inset-0 flex flex-col justify-between" onClick={(e) => e.stopPropagation()}>
+        <div
+          className="absolute inset-0 flex flex-col justify-between"
+          onClick={(e) => e.stopPropagation()}
+        >
           <div className="flex items-center justify-between px-4 pt-4">
             <button
               onClick={() => setScreen("setup")}
@@ -482,7 +586,11 @@ export default function CueApp() {
                   ) : (
                     <MicOff size={16} className="text-[#8a8a86]" />
                   )}
-                  <span className={autoCorrectOn ? "text-[#F5F2EA]" : "text-[#8a8a86]"}>
+                  <span
+                    className={
+                      autoCorrectOn ? "text-[#F5F2EA]" : "text-[#8a8a86]"
+                    }
+                  >
                     Auto-correct drift with mic
                   </span>
                 </button>
@@ -525,26 +633,43 @@ export default function CueApp() {
             </div>
 
             <div className="flex items-center justify-center gap-2">
-              <button onClick={() => nudge(-5000)} className="bg-[#141414] border border-[#2a2a2a] text-[#e8e4da] text-xs rounded-full px-3 py-2">
+              <button
+                onClick={() => nudge(-5000)}
+                className="bg-[#141414] border border-[#2a2a2a] text-[#e8e4da] text-xs rounded-full px-3 py-2"
+              >
                 -5s
               </button>
-              <button onClick={() => nudge(-500)} className="bg-[#141414] border border-[#2a2a2a] text-[#e8e4da] text-xs rounded-full px-3 py-2">
+              <button
+                onClick={() => nudge(-500)}
+                className="bg-[#141414] border border-[#2a2a2a] text-[#e8e4da] text-xs rounded-full px-3 py-2"
+              >
                 -0.5s
               </button>
               <span className="text-[#5a5a56] text-xs w-16 text-center font-mono">
-                {manualOffsetMs === 0 ? "on cue" : `${manualOffsetMs > 0 ? "+" : ""}${(manualOffsetMs / 1000).toFixed(1)}s`}
+                {manualOffsetMs === 0
+                  ? "on cue"
+                  : `${manualOffsetMs > 0 ? "+" : ""}${(manualOffsetMs / 1000).toFixed(1)}s`}
               </span>
-              <button onClick={() => nudge(500)} className="bg-[#141414] border border-[#2a2a2a] text-[#e8e4da] text-xs rounded-full px-3 py-2">
+              <button
+                onClick={() => nudge(500)}
+                className="bg-[#141414] border border-[#2a2a2a] text-[#e8e4da] text-xs rounded-full px-3 py-2"
+              >
                 +0.5s
               </button>
-              <button onClick={() => nudge(5000)} className="bg-[#141414] border border-[#2a2a2a] text-[#e8e4da] text-xs rounded-full px-3 py-2">
+              <button
+                onClick={() => nudge(5000)}
+                className="bg-[#141414] border border-[#2a2a2a] text-[#e8e4da] text-xs rounded-full px-3 py-2"
+              >
                 +5s
               </button>
             </div>
 
             <div className="flex items-center gap-3">
               <span className="text-[#8a8a86] text-xs w-6">Aa</span>
-              <button onClick={() => setFontSize((f) => Math.max(18, f - 2))} className="text-[#8a8a86]">
+              <button
+                onClick={() => setFontSize((f) => Math.max(18, f - 2))}
+                className="text-[#8a8a86]"
+              >
                 <Minus size={16} />
               </button>
               <input
@@ -555,7 +680,10 @@ export default function CueApp() {
                 onChange={(e) => setFontSize(Number(e.target.value))}
                 className="flex-1 accent-[#E8A33D]"
               />
-              <button onClick={() => setFontSize((f) => Math.min(56, f + 2))} className="text-[#8a8a86]">
+              <button
+                onClick={() => setFontSize((f) => Math.min(56, f + 2))}
+                className="text-[#8a8a86]"
+              >
                 <Plus size={16} />
               </button>
             </div>
@@ -571,22 +699,60 @@ export default function CueApp() {
                 onChange={(e) => setDim(Number(e.target.value))}
                 className="flex-1 accent-[#E8A33D]"
               />
-              <span className="text-[#5a5a56] text-[10px] w-10 text-right">dim</span>
+              <span className="text-[#5a5a56] text-[10px] w-10 text-right">
+                dim
+              </span>
             </div>
+
+            {activeEntry && (
+              <button
+                onClick={() => {
+                  if (isPaused) {
+                    setIsPaused(false);
+                    setPausedTime(0);
+                  } else {
+                    setIsPaused(true);
+                    setPausedTime(currentMovieMs);
+                  }
+                }}
+                className="w-full flex items-center justify-center gap-2 bg-[#E8A33D] hover:bg-[#d69329] text-black font-semibold rounded-lg px-4 py-2.5 transition-colors"
+              >
+                {isPaused ? (
+                  <>
+                    <Play size={16} className="ml-1" /> Resume
+                  </>
+                ) : (
+                  <>
+                    <Pause size={16} /> Pause Subtitle
+                  </>
+                )}
+              </button>
+            )}
           </div>
         </div>
       )}
 
       {showSyncPanel && (
-        <div className="absolute inset-0 bg-black/95 flex flex-col px-5 pt-8 pb-6" onClick={(e) => e.stopPropagation()}>
+        <div
+          className="absolute inset-0 bg-black/95 flex flex-col px-5 pt-8 pb-6"
+          onClick={(e) => e.stopPropagation()}
+        >
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-[#E8A33D] tracking-widest uppercase text-sm font-bold">Resync</h2>
-            <button onClick={() => setShowSyncPanel(false)} className="text-[#8a8a86] text-sm">
+            <h2 className="text-[#E8A33D] tracking-widest uppercase text-sm font-bold">
+              Resync
+            </h2>
+            <button
+              onClick={() => setShowSyncPanel(false)}
+              className="text-[#8a8a86] text-sm"
+            >
               Cancel
             </button>
           </div>
           <div className="relative mb-3">
-            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#8a8a86]" />
+            <Search
+              size={16}
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-[#8a8a86]"
+            />
             <input
               autoFocus
               value={query}
@@ -602,8 +768,12 @@ export default function CueApp() {
                 onClick={() => doSync(e)}
                 className="text-left bg-[#101010] hover:bg-[#1a1a1a] border border-[#242424] rounded-lg px-3 py-2.5"
               >
-                <span className="font-mono text-[11px] text-[#E8A33D] block mb-1">{formatMs(e.start)}</span>
-                <span className="text-sm text-[#e8e4da] leading-snug">{e.text}</span>
+                <span className="font-mono text-[11px] text-[#E8A33D] block mb-1">
+                  {formatMs(e.start)}
+                </span>
+                <span className="text-sm text-[#e8e4da] leading-snug">
+                  {e.text}
+                </span>
               </button>
             ))}
           </div>
