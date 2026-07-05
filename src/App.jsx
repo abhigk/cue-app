@@ -410,6 +410,19 @@ export default function CueApp() {
     setManualOffsetMs((m) => m + deltaMs);
   }
 
+  function seek(timeMs) {
+    if (!syncPoint) return;
+    const newOffset = timeMs - syncPoint.srtTimeMs;
+    setManualOffsetMs(newOffset);
+    setIsPaused(false);
+    setPausedTime(0);
+  }
+
+  const totalDurationMs =
+    entries.length > 0 ? entries[entries.length - 1].end : 0;
+  const progressPercent =
+    totalDurationMs > 0 ? (currentMovieMs / totalDurationMs) * 100 : 0;
+
   // ---------------- SETUP SCREEN ----------------
   if (screen === "setup") {
     return (
@@ -587,6 +600,26 @@ export default function CueApp() {
             className="flex flex-col gap-3 px-4 pb-6 bg-gradient-to-t from-black/90 via-black/80 to-transparent pt-6"
             onClick={(e) => e.stopPropagation()}
           >
+            {/* Timeline seek bar */}
+            {syncPoint && totalDurationMs > 0 && (
+              <div className="flex flex-col gap-2 pb-2 border-b border-[#2a2a2a]">
+                <input
+                  type="range"
+                  min={0}
+                  max={totalDurationMs}
+                  value={currentMovieMs}
+                  onChange={(e) => seek(Number(e.target.value))}
+                  className="w-full h-2 bg-[#2a2a2a] rounded-lg appearance-none cursor-pointer accent-[#E8A33D]"
+                  style={{
+                    background: `linear-gradient(to right, #E8A33D 0%, #E8A33D ${progressPercent}%, #2a2a2a ${progressPercent}%, #2a2a2a 100%)`,
+                  }}
+                />
+                <div className="flex justify-between text-[10px] text-[#5a5a56]">
+                  <span>{formatMs(currentMovieMs)}</span>
+                  <span>{formatMs(totalDurationMs)}</span>
+                </div>
+              </div>
+            )}
             {/* mic auto-correct row */}
             <div className="bg-[#101010] border border-[#242424] rounded-lg px-3 py-2.5 flex flex-col gap-2">
               <div className="flex items-center justify-between">
