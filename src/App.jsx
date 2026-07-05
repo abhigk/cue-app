@@ -885,7 +885,7 @@ export default function CueApp() {
                 </div>
 
                 {/* Transport */}
-                <div className="flex items-center gap-3 shrink-0">
+                <div className="flex items-center gap-3 shrink-0 relative left-[-6%]">
                   <button
                     onClick={() => nudge(-500)}
                     className="bg-[#E8A33D] hover:bg-[#d69329] text-black text-xs font-medium rounded-full px-3.5 py-2 transition-colors"
