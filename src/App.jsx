@@ -659,6 +659,30 @@ export default function CueApp() {
               >
                 -0.5s
               </button>
+              {/* Pause button - only show when subtitle is active */}
+              <button
+                onClick={() => {
+                  if (isPaused) {
+                    setIsPaused(false);
+                    setPausedTime(0);
+                  } else {
+                    setIsPaused(true);
+                    setPausedTime(currentMovieMs);
+                  }
+                }}
+                className="w-fit flex items-center justify-center gap-2 bg-[#E8A33D] hover:bg-[#d69329] text-black font-semibold rounded-lg px-4 py-2.5 transition-colors"
+              >
+                {isPaused ? (
+                  <>
+                    <Play size={16} className="ml-1" />
+                  </>
+                ) : (
+                  <>
+                    <Pause size={16} />
+                  </>
+                )}
+              </button>
+
               <span className="text-[#5a5a56] text-xs w-16 text-center font-mono">
                 {manualOffsetMs === 0
                   ? "on cue"
@@ -719,32 +743,6 @@ export default function CueApp() {
                 dim
               </span>
             </div>
-
-            {/* Pause button - only show when subtitle is active */}
-            {activeEntry && (
-              <button
-                onClick={() => {
-                  if (isPaused) {
-                    setIsPaused(false);
-                    setPausedTime(0);
-                  } else {
-                    setIsPaused(true);
-                    setPausedTime(currentMovieMs);
-                  }
-                }}
-                className="w-full flex items-center justify-center gap-2 bg-[#E8A33D] hover:bg-[#d69329] text-black font-semibold rounded-lg px-4 py-2.5 transition-colors"
-              >
-                {isPaused ? (
-                  <>
-                    <Play size={16} className="ml-1" /> Resume
-                  </>
-                ) : (
-                  <>
-                    <Pause size={16} /> Pause Subtitle
-                  </>
-                )}
-              </button>
-            )}
           </div>
         )}
       </div>
