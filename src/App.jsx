@@ -523,42 +523,26 @@ export default function CueApp() {
   // ---------------- DISPLAY SCREEN ----------------
   return (
     <div
-      className="min-h-screen w-full bg-black relative overflow-hidden font-sans"
-      onClick={() => setControlsVisible((v) => !v)}
+      className="min-h-screen w-full bg-black flex flex-col font-sans overflow-hidden"
+      onClick={() => controlsVisible || setControlsVisible(true)}
     >
+      {/* Dim overlay */}
       <div
-        className="absolute inset-0 bg-black pointer-events-none"
+        className="fixed inset-0 bg-black pointer-events-none transition-opacity duration-200 z-10"
         style={{ opacity: dim }}
       />
 
-      <div className="absolute bottom-0 left-0 right-0 flex justify-center px-6 pb-16">
-        <p
-          className="text-center text-white font-semibold leading-snug"
-          style={{
-            fontSize: `${fontSize}px`,
-            textShadow: "0 2px 10px rgba(0,0,0,0.9), 0 0 2px rgba(0,0,0,0.9)",
-            opacity: 1 - dim * 0.5,
-          }}
-        >
-          {activeEntry ? activeEntry.text : ""}
-        </p>
-      </div>
-
-      {correctionToast && (
-        <div className="absolute top-16 left-1/2 -translate-x-1/2 bg-[#1a1a1a] border border-[#E8A33D]/40 text-[#E8A33D] text-xs rounded-full px-4 py-1.5 pointer-events-none">
-          {correctionToast}
-        </div>
-      )}
-
-      {controlsVisible && (
-        <div
-          className="absolute inset-0 flex flex-col justify-between"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <div className="flex items-center justify-between px-4 pt-4">
+      {/* Main content area */}
+      <div className="flex-1 flex flex-col justify-between relative z-20">
+        {/* Header - appears when controls visible */}
+        {controlsVisible && (
+          <div
+            className="flex items-center justify-between px-4 pt-4 pb-0"
+            onClick={(e) => e.stopPropagation()}
+          >
             <button
               onClick={() => setScreen("setup")}
-              className="flex items-center gap-1 text-[#8a8a86] text-sm bg-black/60 rounded-full px-3 py-1.5"
+              className="flex items-center gap-1 text-[#8a8a86] text-sm bg-black/60 rounded-full px-3 py-1.5 hover:bg-black/80 transition-colors"
             >
               <ChevronLeft size={16} /> Library
             </button>
@@ -567,19 +551,48 @@ export default function CueApp() {
             </span>
             <button
               onClick={() => setShowSyncPanel(true)}
-              className="flex items-center gap-1 text-[#E8A33D] text-sm bg-black/60 rounded-full px-3 py-1.5"
+              className="flex items-center gap-1 text-[#E8A33D] text-sm bg-black/60 rounded-full px-3 py-1.5 hover:bg-black/80 transition-colors"
             >
               <RotateCcw size={14} /> Resync
             </button>
           </div>
+        )}
 
-          <div className="flex flex-col gap-3 px-4 pb-6 bg-gradient-to-t from-black/80 to-transparent pt-10">
+        {/* Subtitle display area */}
+        <div className="flex justify-center px-6 py-8">
+          <p
+            className="text-center text-white font-semibold leading-snug"
+            style={{
+              fontSize: `${fontSize}px`,
+              textShadow: "0 2px 10px rgba(0,0,0,0.9), 0 0 2px rgba(0,0,0,0.9)",
+              opacity: 1 - dim * 0.5,
+            }}
+          >
+            {activeEntry ? activeEntry.text : ""}
+          </p>
+        </div>
+
+        {/* Correction toast */}
+        {correctionToast && (
+          <div className="flex justify-center px-4 pb-2 pointer-events-none">
+            <div className="bg-[#1a1a1a] border border-[#E8A33D]/40 text-[#E8A33D] text-xs rounded-full px-4 py-1.5">
+              {correctionToast}
+            </div>
+          </div>
+        )}
+
+        {/* Controls panel - appears when controls visible */}
+        {controlsVisible && (
+          <div
+            className="flex flex-col gap-3 px-4 pb-6 bg-gradient-to-t from-black/90 via-black/80 to-transparent pt-6"
+            onClick={(e) => e.stopPropagation()}
+          >
             {/* mic auto-correct row */}
             <div className="bg-[#101010] border border-[#242424] rounded-lg px-3 py-2.5 flex flex-col gap-2">
               <div className="flex items-center justify-between">
                 <button
                   onClick={() => setAutoCorrectOn((v) => !v)}
-                  className="flex items-center gap-2 text-sm"
+                  className="flex items-center gap-2 text-sm hover:opacity-80 transition-opacity"
                 >
                   {autoCorrectOn ? (
                     <Mic size={16} className="text-[#E8A33D]" />
@@ -595,7 +608,7 @@ export default function CueApp() {
                   </span>
                 </button>
                 <div
-                  className={`w-9 h-5 rounded-full flex items-center px-0.5 transition-colors ${
+                  className={`w-9 h-5 rounded-full flex items-center px-0.5 transition-colors cursor-pointer ${
                     autoCorrectOn ? "bg-[#E8A33D]" : "bg-[#2a2a2a]"
                   }`}
                   onClick={() => setAutoCorrectOn((v) => !v)}
@@ -632,16 +645,17 @@ export default function CueApp() {
               )}
             </div>
 
+            {/* Time adjustment buttons */}
             <div className="flex items-center justify-center gap-2">
               <button
                 onClick={() => nudge(-5000)}
-                className="bg-[#141414] border border-[#2a2a2a] text-[#e8e4da] text-xs rounded-full px-3 py-2"
+                className="bg-[#141414] border border-[#2a2a2a] text-[#e8e4da] text-xs rounded-full px-3 py-2 hover:bg-[#1a1a1a] transition-colors"
               >
                 -5s
               </button>
               <button
                 onClick={() => nudge(-500)}
-                className="bg-[#141414] border border-[#2a2a2a] text-[#e8e4da] text-xs rounded-full px-3 py-2"
+                className="bg-[#141414] border border-[#2a2a2a] text-[#e8e4da] text-xs rounded-full px-3 py-2 hover:bg-[#1a1a1a] transition-colors"
               >
                 -0.5s
               </button>
@@ -652,23 +666,24 @@ export default function CueApp() {
               </span>
               <button
                 onClick={() => nudge(500)}
-                className="bg-[#141414] border border-[#2a2a2a] text-[#e8e4da] text-xs rounded-full px-3 py-2"
+                className="bg-[#141414] border border-[#2a2a2a] text-[#e8e4da] text-xs rounded-full px-3 py-2 hover:bg-[#1a1a1a] transition-colors"
               >
                 +0.5s
               </button>
               <button
                 onClick={() => nudge(5000)}
-                className="bg-[#141414] border border-[#2a2a2a] text-[#e8e4da] text-xs rounded-full px-3 py-2"
+                className="bg-[#141414] border border-[#2a2a2a] text-[#e8e4da] text-xs rounded-full px-3 py-2 hover:bg-[#1a1a1a] transition-colors"
               >
                 +5s
               </button>
             </div>
 
+            {/* Font size adjustment */}
             <div className="flex items-center gap-3">
               <span className="text-[#8a8a86] text-xs w-6">Aa</span>
               <button
                 onClick={() => setFontSize((f) => Math.max(18, f - 2))}
-                className="text-[#8a8a86]"
+                className="text-[#8a8a86] hover:text-[#F5F2EA] transition-colors"
               >
                 <Minus size={16} />
               </button>
@@ -682,12 +697,13 @@ export default function CueApp() {
               />
               <button
                 onClick={() => setFontSize((f) => Math.min(56, f + 2))}
-                className="text-[#8a8a86]"
+                className="text-[#8a8a86] hover:text-[#F5F2EA] transition-colors"
               >
                 <Plus size={16} />
               </button>
             </div>
 
+            {/* Dim adjustment */}
             <div className="flex items-center gap-3">
               <Sun size={14} className="text-[#8a8a86]" />
               <input
@@ -704,6 +720,7 @@ export default function CueApp() {
               </span>
             </div>
 
+            {/* Pause button - only show when subtitle is active */}
             {activeEntry && (
               <button
                 onClick={() => {
@@ -729,12 +746,13 @@ export default function CueApp() {
               </button>
             )}
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
+      {/* Sync panel modal - fixed overlay */}
       {showSyncPanel && (
         <div
-          className="absolute inset-0 bg-black/95 flex flex-col px-5 pt-8 pb-6"
+          className="fixed inset-0 bg-black/95 flex flex-col px-5 pt-8 pb-6 z-50"
           onClick={(e) => e.stopPropagation()}
         >
           <div className="flex items-center justify-between mb-4">
@@ -743,7 +761,7 @@ export default function CueApp() {
             </h2>
             <button
               onClick={() => setShowSyncPanel(false)}
-              className="text-[#8a8a86] text-sm"
+              className="text-[#8a8a86] text-sm hover:text-[#F5F2EA] transition-colors"
             >
               Cancel
             </button>
@@ -751,7 +769,7 @@ export default function CueApp() {
           <div className="relative mb-3">
             <Search
               size={16}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-[#8a8a86]"
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-[#8a8a86] pointer-events-none"
             />
             <input
               autoFocus
@@ -761,12 +779,12 @@ export default function CueApp() {
               className="w-full bg-[#141414] border border-[#2a2a2a] rounded-lg py-3 pl-9 pr-3 text-sm text-[#F5F2EA] placeholder-[#5a5a56] focus:outline-none focus:border-[#E8A33D]"
             />
           </div>
-          <div className="flex flex-col gap-1 overflow-y-auto">
+          <div className="flex flex-col gap-1 overflow-y-auto flex-1">
             {filtered.map((e, i) => (
               <button
                 key={i}
                 onClick={() => doSync(e)}
-                className="text-left bg-[#101010] hover:bg-[#1a1a1a] border border-[#242424] rounded-lg px-3 py-2.5"
+                className="text-left bg-[#101010] hover:bg-[#1a1a1a] border border-[#242424] rounded-lg px-3 py-2.5 transition-colors"
               >
                 <span className="font-mono text-[11px] text-[#E8A33D] block mb-1">
                   {formatMs(e.start)}
